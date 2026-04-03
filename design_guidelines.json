@@ -1,0 +1,128 @@
+{
+  "theme": "DARK",
+  "archetype": "7 (Electric & Neon)",
+  "typography": {
+    "headings": {
+      "family": "Unbounded",
+      "weights": [400, 700, 900],
+      "usage": "H1/H2, Logo, Major callouts. Must use tracking-tight or tracking-tighter."
+    },
+    "body": {
+      "family": "Chivo",
+      "weights": [400, 500, 600],
+      "usage": "Standard dashboard UI, navigation, labels."
+    },
+    "mono": {
+      "family": "JetBrains Mono",
+      "weights": [400, 600],
+      "usage": "Terminal logs, code snippets, execution traces, small overlines."
+    },
+    "rules": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-none",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight leading-tight",
+      "overlines": "uppercase text-xs tracking-[0.2em] font-mono",
+      "body": "text-sm md:text-base leading-relaxed"
+    }
+  },
+  "colors": {
+    "background": {
+      "app": "#050510",
+      "surface": "#0F0F1A",
+      "surface_hover": "#161626",
+      "surface_active": "#1C1C30"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#8B9BB4",
+      "muted": "#4B5A73",
+      "inverse": "#050510"
+    },
+    "border": {
+      "default": "#1A1A2E",
+      "active": "#00E5FF",
+      "subtle": "rgba(255, 255, 255, 0.05)"
+    },
+    "brand": {
+      "primary": "#00E5FF",
+      "primary_hover": "#33EFFF",
+      "primary_muted": "rgba(0, 229, 255, 0.15)"
+    },
+    "status": {
+      "planner_pending": "#FFEA00",
+      "executor_running": "#00E5FF",
+      "critic_reviewing": "#FF007F",
+      "completed_success": "#39FF14",
+      "failed": "#FF3B30"
+    }
+  },
+  "layout_and_spacing": {
+    "system": "Generous Spacing inside dense cells. Control Room Grid.",
+    "container_padding": "p-4 md:p-6 lg:p-8",
+    "gap": "gap-4 md:gap-6",
+    "dashboard_grid": "grid grid-cols-1 md:grid-cols-12 auto-rows-min",
+    "panels": {
+      "chat_input": "col-span-12 md:col-span-4 lg:col-span-3",
+      "main_timeline": "col-span-12 md:col-span-8 lg:col-span-6",
+      "status_logs": "col-span-12 lg:col-span-3"
+    },
+    "border_radius": {
+      "card": "rounded-none",
+      "button": "rounded-sm",
+      "input": "rounded-none"
+    }
+  },
+  "components": {
+    "surfaces": {
+      "style": "Retro-Futurism / Terminal Look. Sharp edges, 0px border radius for major containers.",
+      "border": "1px solid #1A1A2E. Never rely solely on shadows.",
+      "glass": "Use only for sticky headers. backdrop-blur-xl bg-[#050510]/80 border-b border-[#1A1A2E]"
+    },
+    "buttons": {
+      "primary": "bg-transparent border border-[#00E5FF] text-[#00E5FF] hover:bg-[#00E5FF]/10 hover:shadow-[0_0_15px_rgba(0,229,255,0.4)] transition-all duration-300",
+      "secondary": "bg-[#0F0F1A] border border-[#1A1A2E] text-white hover:border-[#4B5A73] transition-colors"
+    },
+    "inputs_and_chat": {
+      "chat_bubble_user": "bg-[#0F0F1A] border border-[#1A1A2E] text-white rounded-tr-none p-4",
+      "chat_bubble_ai": "bg-transparent border-l-2 border-[#00E5FF] pl-4 py-2 text-[#8B9BB4]",
+      "input_field": "bg-[#050510] border border-[#1A1A2E] focus:border-[#00E5FF] focus:ring-1 focus:ring-[#00E5FF] text-white font-mono text-sm placeholder:text-[#4B5A73] p-4"
+    },
+    "timeline": {
+      "node": "w-3 h-3 rounded-none border border-current",
+      "line": "w-px bg-[#1A1A2E]"
+    },
+    "log_viewer": {
+      "container": "bg-[#000000] border border-[#1A1A2E] p-4 overflow-y-auto font-mono text-xs",
+      "text": "text-[#39FF14] leading-relaxed"
+    }
+  },
+  "motion": {
+    "hover": "Subtle translation (-translate-y-px) and neon glow (drop-shadow-[0_0_8px_rgba(0,229,255,0.5)]) on interactive elements.",
+    "list_stagger": "Fade in and slide up (translate-y-2 to 0) for logs and timeline items.",
+    "accessibility": "Respect prefers-reduced-motion."
+  },
+  "icons_and_media": {
+    "icon_library": "@phosphor-icons/react",
+    "icon_style": "Thin or Regular weight, strictly matching text color or status color.",
+    "media": {
+      "login_background": {
+        "url": "https://images.unsplash.com/photo-1771875802948-0d0f3424fe6d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHwxfHxkYXJrJTIwZnV0dXJpc3RpYyUyMHRlY2glMjBiYWNrZ3JvdW5kJTIwbmVvbiUyMGJsdWV8ZW58MHx8fHwxNzc1MjQ5MzU2fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Abstract neon blue light streaks for the login/register background overlay."
+      },
+      "app_logo": {
+        "url": "https://images.unsplash.com/photo-1518556737724-e362c03e8740?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzZ8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGRhcmslMjBuZW9uJTIwYmx1ZSUyMGxvZ28lMjBpY29ufGVufDB8fHx8MTc3NTI0OTM1Nnww&ixlib=rb-4.1.0&q=85",
+        "description": "Neon blue abstract shape for the brand logo placeholder."
+      }
+    }
+  },
+  "instructions_to_main_agent": [
+    "Install @phosphor-icons/react for icons.",
+    "DO NOT USE Inter or Space Grotesk. Import Unbounded, Chivo, and JetBrains Mono from Google Fonts.",
+    "Follow the 'Control Room Grid' strictly for the dashboard. Items should stretch horizontally and vertically.",
+    "Every interactive and informational element MUST have a data-testid attribute.",
+    "Use standard HTML/Tailwind for structural bento/grid layouts. Use Shadcn components for complex logic (Dropdowns, Selects, Dialogs) but strip out rounded corners to match the Retro-Futurism style (rounded-none, sharp borders).",
+    "Avoid full-screen gradients. Use deep solid blacks (#050510) and subtle grid or noise textures.",
+    "Implement the log viewer with JetBrains Mono, rendering lines with #39FF14 (Laser Green) or #8B9BB4 for standard output.",
+    "Ensure contrast is high, avoiding dark grey text on dark black backgrounds.",
+    "For the timeline steps, use status colors defined in the guidelines (Yellow for Planner/Pending, Neon Blue for Executing, Pink for Critic/Reviewing, Green for Completed)."
+  ]
+}
