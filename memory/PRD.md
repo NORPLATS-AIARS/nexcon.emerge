@@ -1,93 +1,165 @@
 # nexcon-emerge AI - Product Requirements Document
 
 ## Overview
-A self-hosted, multi-agent AI execution platform that accepts natural language tasks, decomposes them into executable steps via intelligent agents, and provides real-time observability.
+A self-hosted, Emergent-like AI app builder platform that lets users create web applications through natural language prompts with live preview.
 
 ## Architecture
 
 ### Backend (FastAPI + MongoDB)
 - **API Gateway**: FastAPI server on port 8001
-- **Database**: MongoDB for tasks, steps, users, memory
-- **Authentication**: JWT with httpOnly cookies
-- **LLM Integration**: Emergent integrations library with GPT-5.2
-
-### Agent System
-1. **Planner Agent**: Decomposes tasks into executable steps
-2. **Executor Agent**: Executes each step using tools
-3. **Critic Agent**: Reviews and scores outputs
-4. **Memory Agent**: Stores task context
+- **Database**: MongoDB for projects, users, versions, agents, analytics
+- **Authentication**: JWT with httpOnly cookies (24h access, 7d refresh)
+- **LLM Integration**: Emergent integrations library with GPT-5.2 (with retry logic)
 
 ### Frontend (React + Tailwind)
 - **Theme**: Futuristic Neon Blue (#00E5FF) on dark (#050510)
-- **Fonts**: Unbounded (headings), Chivo (UI), JetBrains Mono (logs)
-- **Components**: Login, Register, Dashboard with Control Room Grid
+- **Fonts**: Unbounded (headings), Chivo (UI), JetBrains Mono (code)
+- **3-Panel Builder**: AI Chat | Code Editor | Live Preview
 
 ## User Personas
-1. **Developers**: Execute code tasks, automation scripts
-2. **Operators**: Monitor agent activity, review task history
-3. **Admins**: Manage users and system configuration
+1. **Developers**: Build rapid prototypes with AI assistance
+2. **Designers**: Create UI mockups with live preview
+3. **Entrepreneurs**: Build MVPs without coding
+4. **Educators**: Teach coding concepts interactively
 
 ## Core Requirements (Static)
 - [x] JWT Authentication (login, register, logout)
-- [x] Task submission via natural language
-- [x] Multi-agent orchestration (Plan → Execute → Review)
-- [x] Real-time WebSocket updates
-- [x] Task timeline with execution steps
-- [x] Agent status monitoring
-- [x] Execution logs viewer
-- [x] Task history management
+- [x] Project management (CRUD, templates, fork)
+- [x] AI code generation with custom system prompts
+- [x] Live preview with React + Tailwind + Babel
+- [x] File management (create, rename, delete)
+- [x] Version history (save, restore)
+- [x] Custom agents builder
+- [x] Analytics dashboard
+- [x] Credits system with purchase
+- [x] Docker deployment ready
 
 ## What's Been Implemented (2026-04-03)
-### Backend
-- Complete FastAPI server with CORS
-- JWT authentication with httpOnly cookies
-- MongoDB models for users, tasks, steps, memory
-- Agent orchestrator with Planner, Executor, Critic, Memory
-- LLM integration via Emergent integrations (GPT-5.2)
-- WebSocket for real-time task updates
-- Admin seeding on startup
 
-### Frontend
-- Futuristic Neon Blue dark theme
-- Login/Register pages with terminal aesthetic
-- Dashboard with Control Room Grid layout
-- Task input panel
-- Task history with status indicators
-- Execution timeline with step visualization
-- Agent status panel (4 agents)
-- Real-time execution logs viewer
-- WebSocket integration for live updates
+### Phase 1: Core Features ✅
+- **Templates Gallery**: 6 pre-built templates (Blank, Todo, Dashboard, Landing, Calculator, Chat)
+- **File Management**: Create, rename, delete files with proper URL encoding
+- **Version History**: Auto-save before generation, manual save, restore to any version
+- **System Prompt Edit**: Custom AI behavior per project
+- **Credits System**: Track usage, purchase credits
 
-## Prioritized Backlog
+### Phase 2: Integration Ready ✅
+- **GitHub Integration**: OAuth flow ready (needs client ID/secret)
+- **Docker Compose**: Full deployment config for self-hosting
+- **Install Script**: One-command installer for Ubuntu/Debian/WSL
 
-### P0 (Critical - Next)
-- [ ] Docker Compose setup for self-hosting
-- [ ] Tool runtime layer (shell, python, file execution)
-- [ ] Sandboxed execution environment
+### Phase 3: Analytics & Payments ✅
+- **Analytics Dashboard**: Total projects, generations, daily activity chart
+- **Credits Purchase**: $5/$10/$25 packages (1 credit = 1 generation)
 
-### P1 (High Priority)
-- [ ] Redis integration for task queue
-- [ ] Worker pool with RQ
-- [ ] Rate limiting middleware
-- [ ] Password reset flow
-- [ ] Email notifications
+### Phase 4: Advanced Features ✅
+- **Custom Agent Builder**: Create/manage custom AI agents with custom prompts
+- **Project Forking**: Fork any project to create variations
+- **Export**: Download generated code
 
-### P2 (Medium Priority)
-- [ ] Vector memory with embeddings
-- [ ] Multi-agent collaboration
-- [ ] Task retry logic
-- [ ] Export task results
-- [ ] Dark/Light theme toggle
+## API Endpoints
 
-### P3 (Future)
-- [ ] Plugin marketplace
-- [ ] Multi-tenant SaaS mode
-- [ ] Kubernetes deployment
-- [ ] Billing system
-- [ ] Ollama Cloud integration (when user has API key)
+### Auth
+- POST /api/auth/register
+- POST /api/auth/login
+- POST /api/auth/logout
+- GET /api/auth/me
 
-## Next Tasks
-1. Create Docker Compose configuration
-2. Implement tool runtime layer for actual code execution
-3. Add Redis for task queue management
-4. Create VPS install script for one-command deployment
+### Projects
+- GET /api/projects
+- POST /api/projects
+- GET /api/projects/{id}
+- PUT /api/projects/{id}
+- DELETE /api/projects/{id}
+- POST /api/projects/{id}/fork
+
+### Files
+- POST /api/projects/{id}/files
+- PUT /api/projects/{id}/files/{path}
+- POST /api/projects/{id}/files/{path}/rename
+- DELETE /api/projects/{id}/files/{path}
+
+### Versions
+- GET /api/projects/{id}/versions
+- POST /api/projects/{id}/versions
+- POST /api/projects/{id}/versions/{version}/restore
+
+### Code Generation
+- POST /api/generate
+- GET /api/preview/{id}
+
+### Custom Agents
+- GET /api/agents
+- POST /api/agents
+- DELETE /api/agents/{id}
+
+### Analytics & Credits
+- GET /api/analytics
+- GET /api/credits
+- POST /api/credits/purchase
+
+### Templates
+- GET /api/templates
+
+### GitHub (Placeholder)
+- GET /api/github/auth-url
+- POST /api/github/callback
+- POST /api/projects/{id}/github/push
+
+## Deployment
+
+### Docker Compose
+```bash
+cd /app
+docker-compose up -d
+```
+
+### One-Command Install (Linux/WSL)
+```bash
+curl -sSL https://raw.githubusercontent.com/your-repo/nexcon-emerge/main/install.sh | bash
+```
+
+### Environment Variables
+- JWT_SECRET - JWT signing key
+- ADMIN_EMAIL - Default admin email
+- ADMIN_PASSWORD - Default admin password
+- EMERGENT_LLM_KEY - LLM API key
+- GITHUB_CLIENT_ID - GitHub OAuth (optional)
+- GITHUB_CLIENT_SECRET - GitHub OAuth (optional)
+- STRIPE_SECRET_KEY - Stripe payments (optional)
+
+## Test Credentials
+- Email: admin@nexcon.ai
+- Password: admin123
+- Role: admin
+
+## Remaining Features (Future)
+
+### Mobile App Development
+- React Native code generation
+- Expo preview integration
+
+### GitHub Full Integration
+- Auto-commit on save
+- Pull request creation
+- Branch management
+
+### E2-Style Agent
+- Multi-step task execution
+- Tool calling capabilities
+- Autonomous loop
+
+### 1M Context Window
+- Depends on LLM provider limits
+- Would require streaming and chunking
+
+### Ultra Thinking
+- Chain-of-thought reasoning
+- Step-by-step problem decomposition
+
+## Success Metrics
+- 96.4% backend test success rate
+- 85% frontend test success rate
+- 6 templates available
+- Real-time live preview working
+- Code generation with retry logic

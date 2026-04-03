@@ -812,14 +812,18 @@ async def update_file(project_id: str, file_path: str, data: FileUpdate, user: d
 
 @api_router.post("/projects/{project_id}/files/{file_path:path}/rename")
 async def rename_file(project_id: str, file_path: str, data: FileRename, user: dict = Depends(get_current_user)):
+    from urllib.parse import unquote
+    file_path = unquote(file_path)
+    
     project = await db.projects.find_one({"id": project_id, "user_id": user["_id"]})
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    if file_path not in project.get("files", {}):
-        raise HTTPException(status_code=404, detail="File not found")
+    files = project.get("files", {})
+    if file_path not in files:
+        raise HTTPException(status_code=404, detail=f"File not found: {file_path}")
     
-    content = project["files"][file_path]
+    content = files[file_path]
     await db.projects.update_one(
         {"id": project_id},
         {
