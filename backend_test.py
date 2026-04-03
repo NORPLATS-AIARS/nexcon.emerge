@@ -1,265 +1,417 @@
-#!/usr/bin/env python3
-
 import requests
 import sys
 import json
-import time
 from datetime import datetime
 
-class NexconAPITester:
-    def __init__(self, base_url="https://nexcon-mvp.preview.emergentagent.com/api"):
+class NexconEmergeAPITester:
+    def __init__(self, base_url="https://nexcon-mvp.preview.emergentagent.com"):
         self.base_url = base_url
+        self.api_url = f"{base_url}/api"
         self.session = requests.Session()
         self.tests_run = 0
         self.tests_passed = 0
-        self.admin_credentials = {
-            "email": "admin@nexcon.ai",
-            "password": "admin123"
-        }
-        self.test_user_credentials = {
-            "email": f"test_user_{int(time.time())}@test.com",
-            "password": "TestPass123!",
-            "name": "Test User"
-        }
+        self.user_data = None
+        self.project_id = None
+        self.agent_id = None
 
-    def log(self, message):
-        print(f"[{datetime.now().strftime('%H:%M:%S')}] {message}")
-
-    def run_test(self, name, method, endpoint, expected_status, data=None, headers=None):
+    def run_test(self, name, method, endpoint, expected_status, data=None, cookies=None):
         """Run a single API test"""
-        url = f"{self.base_url}/{endpoint}"
-        test_headers = {'Content-Type': 'application/json'}
-        if headers:
-            test_headers.update(headers)
-
+        url = f"{self.api_url}/{endpoint}"
+        headers = {'Content-Type': 'application/json'}
+        
         self.tests_run += 1
-        self.log(f"🔍 Testing {name}...")
+        print(f"\n🔍 Testing {name}...")
+        print(f"   URL: {url}")
         
         try:
             if method == 'GET':
-                response = self.session.get(url, headers=test_headers)
+                response = self.session.get(url, headers=headers)
             elif method == 'POST':
-                response = self.session.post(url, json=data, headers=test_headers)
+                response = self.session.post(url, json=data, headers=headers)
+            elif method == 'PUT':
+                response = self.session.put(url, json=data, headers=headers)
             elif method == 'DELETE':
-                response = self.session.delete(url, headers=test_headers)
+                response = self.session.delete(url, headers=headers)
 
             success = response.status_code == expected_status
             if success:
                 self.tests_passed += 1
-                self.log(f"✅ {name} - Status: {response.status_code}")
+                print(f"✅ Passed - Status: {response.status_code}")
                 try:
                     return True, response.json() if response.content else {}
                 except:
                     return True, {}
             else:
-                self.log(f"❌ {name} - Expected {expected_status}, got {response.status_code}")
+                print(f"❌ Failed - Expected {expected_status}, got {response.status_code}")
                 try:
                     error_detail = response.json()
-                    self.log(f"   Error: {error_detail}")
+                    print(f"   Error: {error_detail}")
                 except:
-                    self.log(f"   Response: {response.text[:200]}")
+                    print(f"   Response: {response.text[:200]}")
                 return False, {}
 
         except Exception as e:
-            self.log(f"❌ {name} - Error: {str(e)}")
+            print(f"❌ Failed - Error: {str(e)}")
             return False, {}
 
     def test_health_check(self):
-        """Test API health endpoint"""
-        return self.run_test("Health Check", "GET", "health", 200)
+        """Test basic health endpoints"""
+        print("\n=== HEALTH CHECK ===")
+        self.run_test("Root endpoint", "GET", "", 200)
+        self.run_test("Health endpoint", "GET", "health", 200)
 
-    def test_root_endpoint(self):
-        """Test root API endpoint"""
-        return self.run_test("Root Endpoint", "GET", "", 200)
-
-    def test_admin_login(self):
-        """Test admin login"""
+    def test_authentication(self):
+        """Test authentication flow"""
+        print("\n=== AUTHENTICATION ===")
+        
+        # Test login with admin credentials
         success, response = self.run_test(
             "Admin Login",
             "POST",
             "auth/login",
             200,
-            data=self.admin_credentials
+            data={"email": "admin@nexcon.ai", "password": "admin123"}
         )
-        if success and 'id' in response:
-            self.log(f"   Admin user ID: {response['id']}")
-            self.log(f"   Admin role: {response.get('role', 'N/A')}")
-            return True
-        return False
+        
+        if success:
+            self.user_data = response
+            print(f"   Logged in as: {response.get('name')} ({response.get('email')})")
+            print(f"   Credits: {response.get('credits')}")
+        
+        # Test get current user
+        self.run_test("Get current user", "GET", "auth/me", 200)
+        
+        return success
 
-    def test_user_registration(self):
-        """Test user registration"""
-        success, response = self.run_test(
-            "User Registration",
-            "POST",
-            "auth/register",
-            200,
-            data=self.test_user_credentials
-        )
-        if success and 'id' in response:
-            self.log(f"   New user ID: {response['id']}")
-            return True
-        return False
+    def test_templates(self):
+        """Test templates endpoint"""
+        print("\n=== TEMPLATES ===")
+        success, response = self.run_test("Get templates", "GET", "templates", 200)
+        
+        if success:
+            templates = response
+            print(f"   Found {len(templates)} templates")
+            expected_templates = ['blank', 'todo', 'dashboard', 'landing', 'calculator', 'chat']
+            found_templates = [t['id'] for t in templates]
+            
+            for expected in expected_templates:
+                if expected in found_templates:
+                    print(f"   ✅ Template '{expected}' found")
+                else:
+                    print(f"   ❌ Template '{expected}' missing")
+        
+        return success
 
-    def test_user_login(self):
-        """Test user login with registered credentials"""
+    def test_projects(self):
+        """Test project management"""
+        print("\n=== PROJECTS ===")
+        
+        # Get existing projects
+        self.run_test("Get projects", "GET", "projects", 200)
+        
+        # Create new project with dashboard template
         success, response = self.run_test(
-            "User Login",
+            "Create project",
             "POST",
-            "auth/login",
+            "projects",
             200,
             data={
-                "email": self.test_user_credentials["email"],
-                "password": self.test_user_credentials["password"]
+                "name": f"Test Dashboard Project {datetime.now().strftime('%H%M%S')}",
+                "description": "Test project for dashboard template",
+                "template": "dashboard"
             }
         )
-        return success
-
-    def test_auth_me(self):
-        """Test getting current user info"""
-        return self.run_test("Get Current User", "GET", "auth/me", 200)
-
-    def test_agent_status(self):
-        """Test agent status endpoint"""
-        success, response = self.run_test("Agent Status", "GET", "agents/status", 200)
+        
         if success:
-            expected_agents = ['planner', 'executor', 'critic', 'memory']
-            for agent in expected_agents:
-                if agent in response:
-                    self.log(f"   {agent}: {response[agent]}")
-                else:
-                    self.log(f"   ❌ Missing agent: {agent}")
-                    return False
+            self.project_id = response.get('id')
+            print(f"   Created project ID: {self.project_id}")
+            
+            # Test get specific project
+            self.run_test(f"Get project {self.project_id}", "GET", f"projects/{self.project_id}", 200)
+            
+            # Test update project
+            self.run_test(
+                "Update project",
+                "PUT",
+                f"projects/{self.project_id}",
+                200,
+                data={"system_prompt": "You are a helpful AI assistant for building dashboards."}
+            )
+        
         return success
 
-    def test_task_creation(self):
-        """Test task creation"""
-        task_data = {"input": "Test task: Calculate 2+2 and explain the result"}
-        success, response = self.run_test(
-            "Task Creation",
-            "POST",
-            "tasks",
-            200,
-            data=task_data
-        )
-        if success and 'id' in response:
-            self.log(f"   Task ID: {response['id']}")
-            self.log(f"   Task Status: {response.get('status', 'N/A')}")
-            return response['id']
-        return None
-
-    def test_get_tasks(self):
-        """Test getting user tasks"""
-        success, response = self.run_test("Get Tasks", "GET", "tasks", 200)
-        if success:
-            self.log(f"   Found {len(response)} tasks")
-        return success
-
-    def test_get_task_details(self, task_id):
-        """Test getting specific task details"""
-        if not task_id:
+    def test_file_management(self):
+        """Test file management features"""
+        if not self.project_id:
+            print("\n❌ Skipping file management tests - no project ID")
             return False
+            
+        print("\n=== FILE MANAGEMENT ===")
+        
+        # Create new file
         success, response = self.run_test(
-            "Get Task Details",
-            "GET",
-            f"tasks/{task_id}",
+            "Create new file",
+            "POST",
+            f"projects/{self.project_id}/files",
+            200,
+            data={"filename": "TestComponent.jsx", "content": "// Test component\nexport default function TestComponent() {\n  return <div>Test</div>;\n}"}
+        )
+        
+        if success:
+            # Update file content
+            self.run_test(
+                "Update file content",
+                "PUT",
+                f"projects/{self.project_id}/files/TestComponent.jsx",
+                200,
+                data={"content": "// Updated test component\nexport default function TestComponent() {\n  return <div>Updated Test</div>;\n}"}
+            )
+            
+            # Rename file
+            self.run_test(
+                "Rename file",
+                "POST",
+                f"projects/{self.project_id}/files/TestComponent.jsx/rename",
+                200,
+                data={"new_filename": "RenamedComponent.jsx"}
+            )
+            
+            # Delete file
+            self.run_test(
+                "Delete file",
+                "DELETE",
+                f"projects/{self.project_id}/files/RenamedComponent.jsx",
+                200
+            )
+        
+        return success
+
+    def test_version_history(self):
+        """Test version history features"""
+        if not self.project_id:
+            print("\n❌ Skipping version history tests - no project ID")
+            return False
+            
+        print("\n=== VERSION HISTORY ===")
+        
+        # Create version
+        success, response = self.run_test(
+            "Create version",
+            "POST",
+            f"projects/{self.project_id}/versions",
             200
         )
+        
         if success:
-            self.log(f"   Task status: {response.get('status', 'N/A')}")
-            self.log(f"   Steps count: {len(response.get('steps', []))}")
+            # Get versions
+            success2, versions = self.run_test(
+                "Get versions",
+                "GET",
+                f"projects/{self.project_id}/versions",
+                200
+            )
+            
+            if success2 and len(versions) > 0:
+                version_num = versions[0]['version']
+                print(f"   Found version: {version_num}")
+                
+                # Test restore version
+                self.run_test(
+                    f"Restore version {version_num}",
+                    "POST",
+                    f"projects/{self.project_id}/versions/{version_num}/restore",
+                    200
+                )
+        
         return success
 
-    def test_get_task_steps(self, task_id):
-        """Test getting task steps"""
-        if not task_id:
+    def test_code_generation(self):
+        """Test code generation"""
+        if not self.project_id:
+            print("\n❌ Skipping code generation tests - no project ID")
             return False
-        return self.run_test("Get Task Steps", "GET", f"tasks/{task_id}/steps", 200)
-
-    def test_logout(self):
-        """Test logout"""
-        return self.run_test("Logout", "POST", "auth/logout", 200)
-
-    def test_invalid_credentials(self):
-        """Test login with invalid credentials"""
-        success, _ = self.run_test(
-            "Invalid Login",
+            
+        print("\n=== CODE GENERATION ===")
+        
+        # Test code generation
+        success, response = self.run_test(
+            "Generate code",
             "POST",
-            "auth/login",
-            401,
-            data={"email": "invalid@test.com", "password": "wrongpass"}
+            "generate",
+            200,
+            data={
+                "prompt": "Add a simple counter button that increments when clicked",
+                "project_id": self.project_id
+            }
         )
+        
+        if success:
+            print(f"   Generated files: {list(response.get('files', {}).keys())}")
+            print(f"   Credits remaining: {response.get('credits_remaining')}")
+        
         return success
 
-    def test_unauthorized_access(self):
-        """Test accessing protected endpoint without auth"""
-        # Clear session cookies
-        self.session.cookies.clear()
-        success, _ = self.run_test("Unauthorized Access", "GET", "auth/me", 401)
+    def test_custom_agents(self):
+        """Test custom agents"""
+        print("\n=== CUSTOM AGENTS ===")
+        
+        # Create agent
+        success, response = self.run_test(
+            "Create custom agent",
+            "POST",
+            "agents",
+            200,
+            data={
+                "name": "Test Dashboard Agent",
+                "description": "Specialized agent for dashboard development",
+                "system_prompt": "You are an expert at building analytics dashboards with React and charts.",
+                "model": "gpt-5.2",
+                "tools": ["code_generation", "chart_creation"]
+            }
+        )
+        
+        if success:
+            self.agent_id = response.get('id')
+            print(f"   Created agent ID: {self.agent_id}")
+            
+            # Get agents
+            self.run_test("Get agents", "GET", "agents", 200)
+            
+            # Delete agent
+            if self.agent_id:
+                self.run_test(f"Delete agent {self.agent_id}", "DELETE", f"agents/{self.agent_id}", 200)
+        
         return success
+
+    def test_analytics(self):
+        """Test analytics"""
+        print("\n=== ANALYTICS ===")
+        success, response = self.run_test("Get analytics", "GET", "analytics", 200)
+        
+        if success:
+            print(f"   Total projects: {response.get('total_projects')}")
+            print(f"   Total generations: {response.get('total_generations')}")
+        
+        return success
+
+    def test_credits(self):
+        """Test credits system"""
+        print("\n=== CREDITS ===")
+        
+        # Get credits
+        success, response = self.run_test("Get credits", "GET", "credits", 200)
+        
+        if success:
+            print(f"   Current credits: {response.get('credits')}")
+            
+            # Test purchase credits (mock)
+            self.run_test(
+                "Purchase credits",
+                "POST",
+                "credits/purchase",
+                200,
+                data={"amount": 1000}  # $10.00 for 100 credits
+            )
+        
+        return success
+
+    def test_fork_project(self):
+        """Test project forking"""
+        if not self.project_id:
+            print("\n❌ Skipping fork tests - no project ID")
+            return False
+            
+        print("\n=== PROJECT FORKING ===")
+        
+        success, response = self.run_test(
+            "Fork project",
+            "POST",
+            f"projects/{self.project_id}/fork",
+            200
+        )
+        
+        if success:
+            forked_id = response.get('id')
+            print(f"   Forked project ID: {forked_id}")
+            
+            # Clean up - delete forked project
+            if forked_id:
+                self.run_test(f"Delete forked project", "DELETE", f"projects/{forked_id}", 200)
+        
+        return success
+
+    def test_preview(self):
+        """Test preview functionality"""
+        if not self.project_id:
+            print("\n❌ Skipping preview tests - no project ID")
+            return False
+            
+        print("\n=== PREVIEW ===")
+        
+        # Test preview endpoint (should return HTML)
+        url = f"{self.api_url}/preview/{self.project_id}"
+        print(f"\n🔍 Testing Preview HTML...")
+        print(f"   URL: {url}")
+        
+        try:
+            response = self.session.get(url)
+            if response.status_code == 200 and 'html' in response.headers.get('content-type', '').lower():
+                print("✅ Passed - Preview HTML generated")
+                self.tests_passed += 1
+            else:
+                print(f"❌ Failed - Status: {response.status_code}, Content-Type: {response.headers.get('content-type')}")
+            self.tests_run += 1
+        except Exception as e:
+            print(f"❌ Failed - Error: {str(e)}")
+            self.tests_run += 1
+
+    def cleanup(self):
+        """Clean up test data"""
+        print("\n=== CLEANUP ===")
+        
+        if self.project_id:
+            self.run_test(f"Delete test project", "DELETE", f"projects/{self.project_id}", 200)
+        
+        # Logout
+        self.run_test("Logout", "POST", "auth/logout", 200)
+
+    def run_all_tests(self):
+        """Run all tests"""
+        print("🚀 Starting nexcon-emerge AI API Tests")
+        print(f"Testing against: {self.base_url}")
+        
+        # Core tests
+        self.test_health_check()
+        
+        if not self.test_authentication():
+            print("\n❌ Authentication failed - stopping tests")
+            return False
+        
+        self.test_templates()
+        self.test_projects()
+        self.test_file_management()
+        self.test_version_history()
+        self.test_code_generation()
+        self.test_custom_agents()
+        self.test_analytics()
+        self.test_credits()
+        self.test_fork_project()
+        self.test_preview()
+        
+        # Cleanup
+        self.cleanup()
+        
+        # Results
+        print(f"\n📊 Test Results: {self.tests_passed}/{self.tests_run} passed")
+        success_rate = (self.tests_passed / self.tests_run) * 100 if self.tests_run > 0 else 0
+        print(f"Success Rate: {success_rate:.1f}%")
+        
+        return self.tests_passed == self.tests_run
 
 def main():
-    print("🚀 Starting nexcon-emerge AI API Tests")
-    print("=" * 50)
-    
-    tester = NexconAPITester()
-    
-    # Test sequence
-    tests = [
-        ("Health Check", tester.test_health_check),
-        ("Root Endpoint", tester.test_root_endpoint),
-        ("Admin Login", tester.test_admin_login),
-        ("Get Current User", tester.test_auth_me),
-        ("Agent Status", tester.test_agent_status),
-        ("User Registration", tester.test_user_registration),
-        ("User Login", tester.test_user_login),
-        ("Get Current User (New User)", tester.test_auth_me),
-        ("Get Tasks (Empty)", tester.test_get_tasks),
-    ]
-    
-    # Run basic tests
-    task_id = None
-    for test_name, test_func in tests:
-        try:
-            if test_name == "Task Creation":
-                task_id = test_func()
-            else:
-                test_func()
-        except Exception as e:
-            tester.log(f"❌ {test_name} failed with exception: {e}")
-    
-    # Test task creation and related endpoints
-    try:
-        tester.log("\n📝 Testing Task Management...")
-        task_id = tester.test_task_creation()
-        if task_id:
-            # Wait a bit for task processing
-            time.sleep(2)
-            tester.test_get_task_details(task_id)
-            tester.test_get_task_steps(task_id)
-            tester.test_get_tasks()
-    except Exception as e:
-        tester.log(f"❌ Task management tests failed: {e}")
-    
-    # Test security
-    try:
-        tester.log("\n🔒 Testing Security...")
-        tester.test_logout()
-        tester.test_unauthorized_access()
-        tester.test_invalid_credentials()
-    except Exception as e:
-        tester.log(f"❌ Security tests failed: {e}")
-
-    # Print results
-    print("\n" + "=" * 50)
-    print(f"📊 Test Results: {tester.tests_passed}/{tester.tests_run} passed")
-    
-    if tester.tests_passed == tester.tests_run:
-        print("🎉 All tests passed!")
-        return 0
-    else:
-        print(f"⚠️  {tester.tests_run - tester.tests_passed} tests failed")
-        return 1
+    tester = NexconEmergeAPITester()
+    success = tester.run_all_tests()
+    return 0 if success else 1
 
 if __name__ == "__main__":
     sys.exit(main())

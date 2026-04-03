@@ -1,0 +1,55 @@
+version: '3.9'
+
+services:
+  # Frontend - React App
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_BACKEND_URL=http://localhost:8001
+    depends_on:
+      - backend
+    networks:
+      - nexcon-network
+
+  # Backend - FastAPI
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      - MONGO_URL=mongodb://mongo:27017
+      - DB_NAME=nexcon_emerge
+      - JWT_SECRET=${JWT_SECRET:-nexcon-emerge-ai-jwt-secret-key-2024-secure-random}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@nexcon.ai}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+      - EMERGENT_LLM_KEY=${EMERGENT_LLM_KEY:-}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
+    depends_on:
+      - mongo
+    networks:
+      - nexcon-network
+
+  # MongoDB
+  mongo:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - nexcon-network
+
+networks:
+  nexcon-network:
+    driver: bridge
+
+volumes:
+  mongo_data:

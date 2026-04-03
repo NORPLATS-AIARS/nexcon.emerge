@@ -6,14 +6,23 @@ import {
   PaperPlaneTilt, 
   Code, 
   Eye,
-  Files,
   Plus,
   Trash,
-  CaretRight,
   CircleNotch,
   ArrowLeft,
+  Download,
   FloppyDisk,
-  Download
+  ClockCounterClockwise,
+  PencilSimple,
+  CaretDown,
+  Gear,
+  GitBranch,
+  GithubLogo,
+  Rocket,
+  X,
+  Check,
+  Copy,
+  ArrowsClockwise
 } from '@phosphor-icons/react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -27,15 +36,22 @@ export default function Builder() {
   const [prompt, setPrompt] = useState('');
   const [generating, setGenerating] = useState(false);
   const [activeFile, setActiveFile] = useState('App.js');
-  const [showPreview, setShowPreview] = useState(true);
   const [previewKey, setPreviewKey] = useState(0);
   const [messages, setMessages] = useState([]);
-  const textareaRef = useRef(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showVersions, setShowVersions] = useState(false);
+  const [versions, setVersions] = useState([]);
+  const [showNewFile, setShowNewFile] = useState(false);
+  const [newFileName, setNewFileName] = useState('');
+  const [systemPrompt, setSystemPrompt] = useState('');
+  const [credits, setCredits] = useState(0);
+  const [error, setError] = useState('');
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
     if (projectId) {
       fetchProject();
+      fetchCredits();
     }
   }, [projectId]);
 
@@ -47,6 +63,7 @@ export default function Builder() {
     try {
       const { data } = await axios.get(`${API}/projects/${projectId}`, { withCredentials: true });
       setProject(data);
+      setSystemPrompt(data.system_prompt || '');
       if (data.files && Object.keys(data.files).length > 0) {
         setActiveFile(Object.keys(data.files)[0]);
       }
@@ -56,9 +73,28 @@ export default function Builder() {
     }
   };
 
+  const fetchCredits = async () => {
+    try {
+      const { data } = await axios.get(`${API}/credits`, { withCredentials: true });
+      setCredits(data.credits);
+    } catch (error) {
+      console.error('Failed to fetch credits:', error);
+    }
+  };
+
+  const fetchVersions = async () => {
+    try {
+      const { data } = await axios.get(`${API}/projects/${projectId}/versions`, { withCredentials: true });
+      setVersions(data);
+    } catch (error) {
+      console.error('Failed to fetch versions:', error);
+    }
+  };
+
   const handleGenerate = async () => {
     if (!prompt.trim() || generating) return;
     
+    setError('');
     const userMessage = { role: 'user', content: prompt };
     setMessages(prev => [...prev, userMessage]);
     setPrompt('');
@@ -72,8 +108,9 @@ export default function Builder() {
       
       setProject(prev => ({ ...prev, files: data.files }));
       setPreviewKey(k => k + 1);
+      setCredits(data.credits_remaining);
       
-      const aiMessage = { role: 'assistant', content: 'Code generated successfully! Check the preview.' };
+      const aiMessage = { role: 'assistant', content: '✓ Code generated successfully!' };
       setMessages(prev => [...prev, aiMessage]);
       
       if (data.files && Object.keys(data.files).length > 0) {
@@ -81,7 +118,9 @@ export default function Builder() {
       }
     } catch (error) {
       console.error('Generation failed:', error);
-      const errorMessage = { role: 'assistant', content: 'Failed to generate code. Please try again.' };
+      const errorMsg = error.response?.data?.detail || 'Failed to generate code';
+      setError(errorMsg);
+      const errorMessage = { role: 'assistant', content: `✗ ${errorMsg}. Please try again.` };
       setMessages(prev => [...prev, errorMessage]);
     } finally {
       setGenerating(false);
@@ -115,6 +154,80 @@ export default function Builder() {
     }
   };
 
+  const createNewFile = async () => {
+    if (!newFileName.trim()) return;
+    
+    try {
+      await axios.post(`${API}/projects/${projectId}/files`, {
+        filename: newFileName,
+        content: '// New file\n'
+      }, { withCredentials: true });
+      
+      setProject(prev => ({
+        ...prev,
+        files: { ...prev.files, [newFileName]: '// New file\n' }
+      }));
+      setActiveFile(newFileName);
+      setNewFileName('');
+      setShowNewFile(false);
+    } catch (error) {
+      console.error('Failed to create file:', error);
+    }
+  };
+
+  const deleteFile = async (filename) => {
+    if (!confirm(`Delete ${filename}?`)) return;
+    
+    try {
+      await axios.delete(`${API}/projects/${projectId}/files/${encodeURIComponent(filename)}`, { withCredentials: true });
+      
+      const newFiles = { ...project.files };
+      delete newFiles[filename];
+      setProject(prev => ({ ...prev, files: newFiles }));
+      
+      if (activeFile === filename) {
+        setActiveFile(Object.keys(newFiles)[0] || '');
+      }
+      setPreviewKey(k => k + 1);
+    } catch (error) {
+      console.error('Failed to delete file:', error);
+    }
+  };
+
+  const saveVersion = async () => {
+    try {
+      await axios.post(`${API}/projects/${projectId}/versions`, {}, { withCredentials: true });
+      fetchVersions();
+      alert('Version saved!');
+    } catch (error) {
+      console.error('Failed to save version:', error);
+    }
+  };
+
+  const restoreVersion = async (version) => {
+    if (!confirm(`Restore to version ${version}?`)) return;
+    
+    try {
+      await axios.post(`${API}/projects/${projectId}/versions/${version}/restore`, {}, { withCredentials: true });
+      fetchProject();
+      setShowVersions(false);
+      setPreviewKey(k => k + 1);
+    } catch (error) {
+      console.error('Failed to restore version:', error);
+    }
+  };
+
+  const saveSettings = async () => {
+    try {
+      await axios.put(`${API}/projects/${projectId}`, {
+        system_prompt: systemPrompt
+      }, { withCredentials: true });
+      setShowSettings(false);
+    } catch (error) {
+      console.error('Failed to save settings:', error);
+    }
+  };
+
   const downloadProject = () => {
     if (!project?.files) return;
     
@@ -131,6 +244,15 @@ export default function Builder() {
     URL.revokeObjectURL(url);
   };
 
+  const forkProject = async () => {
+    try {
+      const { data } = await axios.post(`${API}/projects/${projectId}/fork`, {}, { withCredentials: true });
+      navigate(`/builder/${data.id}`);
+    } catch (error) {
+      console.error('Failed to fork:', error);
+    }
+  };
+
   const previewUrl = `${process.env.REACT_APP_BACKEND_URL}/api/preview/${projectId}`;
 
   if (!project) {
@@ -144,24 +266,54 @@ export default function Builder() {
   return (
     <div className="h-screen bg-[#050510] flex flex-col overflow-hidden" data-testid="builder-page">
       {/* Header */}
-      <header className="h-14 border-b border-[#1A1A2E] bg-[#0F0F1A] flex items-center justify-between px-4 flex-shrink-0">
-        <div className="flex items-center gap-4">
+      <header className="h-12 border-b border-[#1A1A2E] bg-[#0A0A14] flex items-center justify-between px-4 flex-shrink-0">
+        <div className="flex items-center gap-3">
           <button 
             onClick={() => navigate('/')}
             className="text-[#8B9BB4] hover:text-white transition-colors"
             data-testid="back-button"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={18} />
           </button>
-          <h1 className="font-heading text-lg text-white">{project.name}</h1>
+          <h1 className="font-medium text-white text-sm">{project.name}</h1>
         </div>
         <div className="flex items-center gap-2">
+          <span className="text-xs text-[#8B9BB4] px-2 py-1 bg-[#1A1A2E] rounded">
+            {credits} credits
+          </span>
+          <button
+            onClick={() => { fetchVersions(); setShowVersions(true); }}
+            className="flex items-center gap-1 px-2 py-1 text-xs text-[#8B9BB4] hover:text-white border border-[#1A1A2E] hover:border-[#4B5A73] transition-colors"
+            title="Version History"
+          >
+            <ClockCounterClockwise size={14} />
+          </button>
+          <button
+            onClick={saveVersion}
+            className="flex items-center gap-1 px-2 py-1 text-xs text-[#8B9BB4] hover:text-white border border-[#1A1A2E] hover:border-[#4B5A73] transition-colors"
+            title="Save Version"
+          >
+            <FloppyDisk size={14} />
+          </button>
+          <button
+            onClick={forkProject}
+            className="flex items-center gap-1 px-2 py-1 text-xs text-[#8B9BB4] hover:text-white border border-[#1A1A2E] hover:border-[#4B5A73] transition-colors"
+            title="Fork Project"
+          >
+            <GitBranch size={14} />
+          </button>
+          <button
+            onClick={() => setShowSettings(true)}
+            className="flex items-center gap-1 px-2 py-1 text-xs text-[#8B9BB4] hover:text-white border border-[#1A1A2E] hover:border-[#4B5A73] transition-colors"
+            title="Settings"
+          >
+            <Gear size={14} />
+          </button>
           <button
             onClick={downloadProject}
-            className="flex items-center gap-2 px-3 py-1.5 text-sm text-[#8B9BB4] hover:text-white border border-[#1A1A2E] hover:border-[#4B5A73] transition-colors"
-            data-testid="download-button"
+            className="flex items-center gap-1 px-2 py-1 text-xs text-[#00E5FF] border border-[#00E5FF]/50 hover:bg-[#00E5FF]/10 transition-colors"
           >
-            <Download size={16} />
+            <Download size={14} />
             Export
           </button>
         </div>
@@ -170,26 +322,26 @@ export default function Builder() {
       {/* Main Content */}
       <div className="flex-1 flex overflow-hidden">
         {/* Left Panel - Chat */}
-        <div className="w-80 border-r border-[#1A1A2E] flex flex-col bg-[#0A0A14]">
+        <div className="w-72 border-r border-[#1A1A2E] flex flex-col bg-[#0A0A14]">
           <div className="p-3 border-b border-[#1A1A2E]">
             <h2 className="text-xs font-mono text-[#8B9BB4] uppercase tracking-wider">AI Assistant</h2>
           </div>
           
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="flex-1 overflow-y-auto p-3 space-y-3">
             {messages.length === 0 && (
-              <div className="text-center text-[#4B5A73] text-sm py-8">
+              <div className="text-center text-[#4B5A73] text-xs py-6">
                 <p>Describe what you want to build</p>
-                <p className="text-xs mt-2">e.g. "Create a todo app with dark theme"</p>
+                <p className="mt-1 text-[#3B4A63]">e.g. "Add a dark mode toggle"</p>
               </div>
             )}
             {messages.map((msg, i) => (
               <div 
                 key={i} 
                 className={`${msg.role === 'user' 
-                  ? 'bg-[#0F0F1A] border border-[#1A1A2E] ml-4' 
-                  : 'border-l-2 border-[#00E5FF] pl-3 mr-4'
-                } p-3 text-sm`}
+                  ? 'bg-[#0F0F1A] border border-[#1A1A2E] ml-2' 
+                  : 'border-l-2 border-[#00E5FF] pl-2 mr-2'
+                } p-2 text-xs`}
               >
                 <p className={msg.role === 'user' ? 'text-white' : 'text-[#8B9BB4]'}>
                   {msg.content}
@@ -197,9 +349,9 @@ export default function Builder() {
               </div>
             ))}
             {generating && (
-              <div className="flex items-center gap-2 text-[#00E5FF] text-sm">
-                <CircleNotch size={16} className="animate-spin" />
-                <span>Generating code...</span>
+              <div className="flex items-center gap-2 text-[#00E5FF] text-xs">
+                <CircleNotch size={14} className="animate-spin" />
+                <span>Generating...</span>
               </div>
             )}
             <div ref={messagesEndRef} />
@@ -207,24 +359,28 @@ export default function Builder() {
           
           {/* Input */}
           <div className="p-3 border-t border-[#1A1A2E]">
+            {error && (
+              <div className="text-xs text-red-400 mb-2 p-2 bg-red-400/10 border border-red-400/20">
+                {error}
+              </div>
+            )}
             <div className="relative">
               <textarea
-                ref={textareaRef}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Describe your app..."
-                className="w-full bg-[#050510] border border-[#1A1A2E] focus:border-[#00E5FF] text-white text-sm p-3 pr-10 resize-none h-20 outline-none font-mono placeholder:text-[#4B5A73]"
+                className="w-full bg-[#050510] border border-[#1A1A2E] focus:border-[#00E5FF] text-white text-xs p-3 pr-10 resize-none h-20 outline-none font-mono placeholder:text-[#4B5A73]"
                 disabled={generating}
                 data-testid="prompt-input"
               />
               <button
                 onClick={handleGenerate}
                 disabled={generating || !prompt.trim()}
-                className="absolute right-2 bottom-2 p-2 text-[#00E5FF] hover:bg-[#00E5FF]/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="absolute right-2 bottom-2 p-1.5 text-[#00E5FF] hover:bg-[#00E5FF]/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 data-testid="generate-button"
               >
-                <PaperPlaneTilt size={18} />
+                <PaperPlaneTilt size={16} />
               </button>
             </div>
           </div>
@@ -233,22 +389,35 @@ export default function Builder() {
         {/* Center Panel - Code Editor */}
         <div className="flex-1 flex flex-col border-r border-[#1A1A2E]">
           {/* File Tabs */}
-          <div className="h-10 border-b border-[#1A1A2E] flex items-center px-2 gap-1 overflow-x-auto bg-[#0A0A14]">
+          <div className="h-9 border-b border-[#1A1A2E] flex items-center px-1 gap-1 overflow-x-auto bg-[#0A0A14]">
             {project.files && Object.keys(project.files).map(filename => (
-              <button
+              <div
                 key={filename}
-                onClick={() => setActiveFile(filename)}
-                className={`px-3 py-1.5 text-xs font-mono flex items-center gap-2 whitespace-nowrap transition-colors ${
+                className={`group flex items-center gap-1 px-2 py-1 text-xs font-mono whitespace-nowrap transition-colors ${
                   activeFile === filename 
-                    ? 'bg-[#1A1A2E] text-[#00E5FF] border-t-2 border-[#00E5FF]' 
+                    ? 'bg-[#1A1A2E] text-[#00E5FF]' 
                     : 'text-[#8B9BB4] hover:text-white hover:bg-[#0F0F1A]'
                 }`}
-                data-testid={`file-tab-${filename}`}
               >
-                <Code size={14} />
-                {filename}
-              </button>
+                <button onClick={() => setActiveFile(filename)} className="flex items-center gap-1">
+                  <Code size={12} />
+                  {filename}
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); deleteFile(filename); }}
+                  className="opacity-0 group-hover:opacity-100 hover:text-red-400 ml-1"
+                >
+                  <X size={10} />
+                </button>
+              </div>
             ))}
+            <button
+              onClick={() => setShowNewFile(true)}
+              className="p-1 text-[#4B5A73] hover:text-[#00E5FF] transition-colors"
+              title="New File"
+            >
+              <Plus size={14} />
+            </button>
           </div>
           
           {/* Code Content */}
@@ -256,7 +425,7 @@ export default function Builder() {
             <textarea
               value={project.files?.[activeFile] || ''}
               onChange={(e) => updateFileContent(e.target.value)}
-              className="w-full h-full bg-transparent text-[#E0E0E0] font-mono text-sm p-4 resize-none outline-none leading-relaxed"
+              className="w-full h-full bg-transparent text-[#E0E0E0] font-mono text-xs p-4 resize-none outline-none leading-relaxed"
               spellCheck={false}
               data-testid="code-editor"
             />
@@ -265,17 +434,17 @@ export default function Builder() {
 
         {/* Right Panel - Preview */}
         <div className="w-[45%] flex flex-col bg-[#0A0A14]">
-          <div className="h-10 border-b border-[#1A1A2E] flex items-center justify-between px-4">
+          <div className="h-9 border-b border-[#1A1A2E] flex items-center justify-between px-3">
             <div className="flex items-center gap-2">
-              <Eye size={16} className="text-[#00E5FF]" />
+              <Eye size={14} className="text-[#00E5FF]" />
               <span className="text-xs font-mono text-[#8B9BB4] uppercase tracking-wider">Preview</span>
             </div>
             <button
               onClick={() => setPreviewKey(k => k + 1)}
-              className="text-xs text-[#8B9BB4] hover:text-white"
-              data-testid="refresh-preview"
+              className="p-1 text-[#8B9BB4] hover:text-white"
+              title="Refresh"
             >
-              Refresh
+              <ArrowsClockwise size={14} />
             </button>
           </div>
           <div className="flex-1 bg-white">
@@ -290,6 +459,87 @@ export default function Builder() {
           </div>
         </div>
       </div>
+
+      {/* New File Modal */}
+      {showNewFile && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" onClick={() => setShowNewFile(false)}>
+          <div className="bg-[#0F0F1A] border border-[#1A1A2E] p-4 w-80" onClick={e => e.stopPropagation()}>
+            <h3 className="text-sm font-medium text-white mb-3">Create New File</h3>
+            <input
+              type="text"
+              value={newFileName}
+              onChange={(e) => setNewFileName(e.target.value)}
+              placeholder="filename.js"
+              className="w-full bg-[#050510] border border-[#1A1A2E] focus:border-[#00E5FF] text-white p-2 mb-3 outline-none font-mono text-sm"
+              autoFocus
+              onKeyDown={(e) => e.key === 'Enter' && createNewFile()}
+            />
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setShowNewFile(false)} className="px-3 py-1.5 text-sm text-[#8B9BB4]">Cancel</button>
+              <button onClick={createNewFile} className="px-3 py-1.5 text-sm bg-[#00E5FF] text-black">Create</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Settings Modal */}
+      {showSettings && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" onClick={() => setShowSettings(false)}>
+          <div className="bg-[#0F0F1A] border border-[#1A1A2E] p-4 w-[500px] max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <h3 className="text-sm font-medium text-white mb-4">Project Settings</h3>
+            
+            <div className="mb-4">
+              <label className="block text-xs text-[#8B9BB4] mb-2">Custom System Prompt</label>
+              <textarea
+                value={systemPrompt}
+                onChange={(e) => setSystemPrompt(e.target.value)}
+                placeholder="Override the default AI behavior..."
+                className="w-full bg-[#050510] border border-[#1A1A2E] focus:border-[#00E5FF] text-white p-3 outline-none font-mono text-xs h-32 resize-none"
+              />
+              <p className="text-[#4B5A73] text-xs mt-1">Leave empty to use default prompt</p>
+            </div>
+            
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setShowSettings(false)} className="px-3 py-1.5 text-sm text-[#8B9BB4]">Cancel</button>
+              <button onClick={saveSettings} className="px-3 py-1.5 text-sm bg-[#00E5FF] text-black">Save</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Versions Modal */}
+      {showVersions && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" onClick={() => setShowVersions(false)}>
+          <div className="bg-[#0F0F1A] border border-[#1A1A2E] p-4 w-96 max-h-[60vh]" onClick={e => e.stopPropagation()}>
+            <h3 className="text-sm font-medium text-white mb-4">Version History</h3>
+            
+            <div className="space-y-2 max-h-[40vh] overflow-y-auto">
+              {versions.length === 0 ? (
+                <p className="text-[#4B5A73] text-sm text-center py-4">No versions saved yet</p>
+              ) : (
+                versions.map(v => (
+                  <div key={v.version} className="flex items-center justify-between p-2 bg-[#050510] border border-[#1A1A2E]">
+                    <div>
+                      <p className="text-white text-sm">Version {v.version}</p>
+                      <p className="text-[#4B5A73] text-xs">{new Date(v.created_at).toLocaleString()}</p>
+                    </div>
+                    <button
+                      onClick={() => restoreVersion(v.version)}
+                      className="text-xs text-[#00E5FF] hover:underline"
+                    >
+                      Restore
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+            
+            <button onClick={() => setShowVersions(false)} className="w-full mt-4 px-3 py-2 text-sm text-[#8B9BB4] border border-[#1A1A2E]">
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
