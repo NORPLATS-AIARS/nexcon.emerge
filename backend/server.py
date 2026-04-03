@@ -45,8 +45,14 @@ GITHUB_CLIENT_ID = os.environ.get("GITHUB_CLIENT_ID", "")
 GITHUB_CLIENT_SECRET = os.environ.get("GITHUB_CLIENT_SECRET", "")
 
 # Stripe (to be configured)
-STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
-STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
+STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_emergent")
+
+# Credit packages (backend-defined for security)
+CREDIT_PACKAGES = {
+    "starter": {"credits": 50, "price": 5.00, "name": "Starter Pack"},
+    "pro": {"credits": 100, "price": 10.00, "name": "Pro Pack"},
+    "enterprise": {"credits": 250, "price": 25.00, "name": "Enterprise Pack"}
+}
 
 # ========== TEMPLATES ==========
 TEMPLATES = {
@@ -318,6 +324,134 @@ export default function App() {
   );
 }"""
         }
+    },
+    "mobile-blank": {
+        "name": "Mobile App (React Native)",
+        "description": "Start a React Native mobile app",
+        "type": "mobile",
+        "files": {
+            "App.js": """import React from 'react';
+import { View, Text, StyleSheet, SafeAreaView } from 'react-native';
+
+export default function App() {
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.content}>
+        <Text style={styles.title}>Welcome to Your Mobile App</Text>
+        <Text style={styles.subtitle}>Start building with AI assistance</Text>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#1a1a2e',
+  },
+  content: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#00e5ff',
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: 16,
+    color: '#8b9bb4',
+    marginTop: 10,
+    textAlign: 'center',
+  },
+});""",
+            "package.json": """{
+  "name": "mobile-app",
+  "version": "1.0.0",
+  "main": "App.js",
+  "dependencies": {
+    "react": "18.2.0",
+    "react-native": "0.72.0"
+  }
+}"""
+        }
+    },
+    "ecommerce": {
+        "name": "E-Commerce Store",
+        "description": "Product listing with cart functionality",
+        "files": {
+            "App.js": """import React, { useState } from 'react';
+
+const products = [
+  { id: 1, name: 'Wireless Headphones', price: 99.99, image: '🎧' },
+  { id: 2, name: 'Smart Watch', price: 199.99, image: '⌚' },
+  { id: 3, name: 'Laptop Stand', price: 49.99, image: '💻' },
+  { id: 4, name: 'Mechanical Keyboard', price: 149.99, image: '⌨️' },
+];
+
+export default function App() {
+  const [cart, setCart] = useState([]);
+
+  const addToCart = (product) => {
+    setCart([...cart, product]);
+  };
+
+  const removeFromCart = (index) => {
+    setCart(cart.filter((_, i) => i !== index));
+  };
+
+  const total = cart.reduce((sum, item) => sum + item.price, 0);
+
+  return (
+    <div className="min-h-screen bg-gray-900 text-white">
+      <header className="bg-gray-800 p-4 flex justify-between items-center">
+        <h1 className="text-2xl font-bold text-cyan-400">TechStore</h1>
+        <div className="bg-cyan-600 px-4 py-2 rounded">
+          Cart: {cart.length} items (${total.toFixed(2)})
+        </div>
+      </header>
+      <main className="container mx-auto p-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {products.map(product => (
+            <div key={product.id} className="bg-gray-800 p-6 rounded-lg">
+              <div className="text-6xl text-center mb-4">{product.image}</div>
+              <h3 className="text-lg font-semibold">{product.name}</h3>
+              <p className="text-cyan-400 text-xl mt-2">${product.price}</p>
+              <button
+                onClick={() => addToCart(product)}
+                className="w-full mt-4 bg-cyan-500 hover:bg-cyan-600 py-2 rounded"
+              >
+                Add to Cart
+              </button>
+            </div>
+          ))}
+        </div>
+        {cart.length > 0 && (
+          <div className="mt-8 bg-gray-800 p-6 rounded-lg">
+            <h2 className="text-xl font-bold mb-4">Shopping Cart</h2>
+            {cart.map((item, i) => (
+              <div key={i} className="flex justify-between items-center py-2 border-b border-gray-700">
+                <span>{item.name}</span>
+                <div className="flex items-center gap-4">
+                  <span>${item.price}</span>
+                  <button onClick={() => removeFromCart(i)} className="text-red-400">Remove</button>
+                </div>
+              </div>
+            ))}
+            <div className="mt-4 text-right">
+              <p className="text-2xl font-bold">Total: ${total.toFixed(2)}</p>
+              <button className="mt-2 bg-green-500 hover:bg-green-600 px-6 py-2 rounded">Checkout</button>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}"""
+        }
     }
 }
 
@@ -412,6 +546,17 @@ class AgentCreate(BaseModel):
 
 class CreditPurchase(BaseModel):
     amount: int  # in cents
+
+class E2TaskRequest(BaseModel):
+    task: str
+    project_id: str
+    max_iterations: Optional[int] = 5
+    enable_thinking: Optional[bool] = True
+
+class MobileAppRequest(BaseModel):
+    prompt: str
+    project_id: str
+    platform: Optional[str] = "react-native"  # react-native or expo
 
 # ========== CODE GENERATOR WITH RETRY ==========
 class CodeGenerator:
@@ -549,6 +694,174 @@ Return the modified files as JSON."""
         except Exception as e:
             logger.error(f"Code modification error: {e}")
             return files
+
+# ========== E2 AUTONOMOUS AGENT ==========
+class E2Agent:
+    """E2-style autonomous agent with thinking and multi-step execution"""
+    
+    @staticmethod
+    async def think(task: str, context: str = "") -> dict:
+        """Ultra thinking - deep reasoning about the task"""
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        system_prompt = """You are an advanced AI reasoning engine. Analyze the task deeply and break it down.
+
+Think step by step:
+1. What is the user trying to achieve?
+2. What are the sub-tasks needed?
+3. What could go wrong?
+4. What's the optimal approach?
+
+Return JSON:
+{
+    "understanding": "Your understanding of the task",
+    "subtasks": ["list", "of", "subtasks"],
+    "approach": "Your chosen approach",
+    "considerations": ["potential", "issues"],
+    "confidence": 0.0-1.0
+}"""
+        
+        try:
+            chat = LlmChat(
+                api_key=EMERGENT_LLM_KEY,
+                session_id=f"e2-think-{datetime.now().timestamp()}",
+                system_message=system_prompt
+            ).with_model("openai", "gpt-5.2")
+            
+            prompt = f"Task: {task}\n\nContext: {context}\n\nThink deeply about this task."
+            response = await chat.send_message(UserMessage(text=prompt))
+            
+            try:
+                json_match = re.search(r'\{[\s\S]*\}', response)
+                if json_match:
+                    return json.loads(json_match.group())
+            except Exception:
+                pass
+            
+            return {"understanding": response, "subtasks": [], "approach": "", "considerations": [], "confidence": 0.5}
+        except Exception as e:
+            logger.error(f"E2 think error: {e}")
+            return {"error": str(e)}
+    
+    @staticmethod
+    async def execute_autonomous(task: str, project_id: str, files: Dict[str, str], max_iterations: int = 5) -> dict:
+        """Execute task autonomously with multiple iterations"""
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        iterations = []
+        current_files = files.copy()
+        
+        for i in range(max_iterations):
+            system_prompt = f"""You are an autonomous AI agent (E2). You are on iteration {i+1}/{max_iterations}.
+
+Current project files:
+{json.dumps(list(current_files.keys()))}
+
+Your job:
+1. Analyze the current state
+2. Determine what needs to be done
+3. Generate/modify code to accomplish the task
+4. Decide if the task is complete
+
+Return JSON:
+{{
+    "action": "modify" | "create" | "analyze" | "complete",
+    "reasoning": "Why you're taking this action",
+    "files": {{"filename": "content"}} if modifying/creating,
+    "is_complete": true/false,
+    "next_step": "What to do next if not complete"
+}}"""
+            
+            try:
+                chat = LlmChat(
+                    api_key=EMERGENT_LLM_KEY,
+                    session_id=f"e2-exec-{project_id}-{i}",
+                    system_message=system_prompt
+                ).with_model("openai", "gpt-5.2")
+                
+                files_context = "\n".join([f"--- {name} ---\n{content[:500]}" for name, content in current_files.items()])
+                prompt = f"Task: {task}\n\nCurrent files:\n{files_context}\n\nExecute the next step."
+                
+                response = await chat.send_message(UserMessage(text=prompt))
+                
+                try:
+                    json_match = re.search(r'\{[\s\S]*\}', response)
+                    if json_match:
+                        result = json.loads(json_match.group())
+                        iterations.append({"iteration": i + 1, "result": result})
+                        
+                        # Update files if provided
+                        if result.get("files"):
+                            current_files.update(result["files"])
+                        
+                        # Check if complete
+                        if result.get("is_complete"):
+                            break
+                except Exception:
+                    iterations.append({"iteration": i + 1, "error": "Failed to parse response"})
+                    
+            except Exception as e:
+                iterations.append({"iteration": i + 1, "error": str(e)})
+                break
+        
+        return {
+            "iterations": iterations,
+            "final_files": current_files,
+            "total_iterations": len(iterations)
+        }
+
+# ========== MOBILE APP GENERATOR ==========
+class MobileAppGenerator:
+    """Generate React Native / Expo mobile apps"""
+    
+    @staticmethod
+    async def generate_mobile_app(prompt: str, platform: str = "react-native") -> Dict[str, str]:
+        """Generate a mobile app from prompt"""
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        system_prompt = f"""You are an expert mobile app developer specializing in {platform}.
+
+Generate a complete, working mobile application based on the user's request.
+
+RULES:
+1. Use {platform} with functional components and hooks
+2. Include proper styling with StyleSheet or NativeWind
+3. Handle navigation if needed (React Navigation)
+4. Make it production-ready
+5. Include error handling
+
+OUTPUT FORMAT - Return JSON with file paths and code:
+{{
+    "App.js": "// Main app entry point",
+    "screens/HomeScreen.js": "// Home screen component",
+    "components/Button.js": "// Reusable components",
+    "package.json": "// Dependencies"
+}}
+
+Only return valid JSON."""
+
+        try:
+            chat = LlmChat(
+                api_key=EMERGENT_LLM_KEY,
+                session_id=f"mobile-{datetime.now().timestamp()}",
+                system_message=system_prompt
+            ).with_model("openai", "gpt-5.2")
+            
+            response = await chat.send_message(UserMessage(text=f"Create a {platform} mobile app: {prompt}"))
+            
+            try:
+                json_match = re.search(r'\{[\s\S]*\}', response)
+                if json_match:
+                    return json.loads(json_match.group())
+            except Exception:
+                pass
+            
+            return {"App.js": response}
+            
+        except Exception as e:
+            logger.error(f"Mobile app generation error: {e}")
+            return {"App.js": f"// Error: {str(e)}"}
+
 
 # ========== PREVIEW RENDERER ==========
 def generate_preview_html(files: Dict[str, str], project_id: str) -> str:
@@ -986,6 +1299,118 @@ async def generate_code(data: GenerateRequest, user: dict = Depends(get_current_
     
     return {"files": new_files, "message": "Code generated successfully", "credits_remaining": user_doc.get("credits", 0) - 1}
 
+# ========== E2 AUTONOMOUS AGENT ==========
+@api_router.post("/e2/think")
+async def e2_think(task: str, context: str = "", user: dict = Depends(get_current_user)):
+    """Ultra thinking - deep reasoning about a task"""
+    result = await E2Agent.think(task, context)
+    return result
+
+@api_router.post("/e2/execute")
+async def e2_execute(data: E2TaskRequest, user: dict = Depends(get_current_user)):
+    """Execute task autonomously with E2 agent"""
+    project = await db.projects.find_one({"id": data.project_id, "user_id": user["_id"]})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Check credits (E2 costs more)
+    user_doc = await db.users.find_one({"_id": ObjectId(user["_id"])})
+    credits_needed = data.max_iterations * 2
+    if user_doc.get("credits", 0) < credits_needed:
+        raise HTTPException(status_code=402, detail=f"Need {credits_needed} credits for E2 execution")
+    
+    # Execute thinking first if enabled
+    thinking_result = None
+    if data.enable_thinking:
+        thinking_result = await E2Agent.think(data.task, json.dumps(list(project["files"].keys())))
+    
+    # Execute autonomously
+    result = await E2Agent.execute_autonomous(
+        data.task, 
+        data.project_id, 
+        project["files"],
+        data.max_iterations
+    )
+    
+    # Update project with final files
+    await db.projects.update_one(
+        {"id": data.project_id},
+        {
+            "$set": {
+                "files": result["final_files"],
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # Deduct credits
+    await db.users.update_one(
+        {"_id": ObjectId(user["_id"])},
+        {"$inc": {"credits": -result["total_iterations"] * 2}}
+    )
+    
+    # Log analytics
+    await db.analytics.insert_one({
+        "user_id": user["_id"],
+        "action": "e2_execute",
+        "project_id": data.project_id,
+        "iterations": result["total_iterations"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+    
+    return {
+        "thinking": thinking_result,
+        "execution": result,
+        "files": result["final_files"],
+        "credits_used": result["total_iterations"] * 2
+    }
+
+# ========== MOBILE APP GENERATION ==========
+@api_router.post("/generate/mobile")
+async def generate_mobile_app(data: MobileAppRequest, user: dict = Depends(get_current_user)):
+    """Generate a React Native / Expo mobile app"""
+    project = await db.projects.find_one({"id": data.project_id, "user_id": user["_id"]})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Check credits (mobile costs 3)
+    user_doc = await db.users.find_one({"_id": ObjectId(user["_id"])})
+    if user_doc.get("credits", 0) < 3:
+        raise HTTPException(status_code=402, detail="Need 3 credits for mobile app generation")
+    
+    # Generate mobile app
+    files = await MobileAppGenerator.generate_mobile_app(data.prompt, data.platform)
+    
+    # Update project
+    await db.projects.update_one(
+        {"id": data.project_id},
+        {
+            "$set": {
+                "files": files,
+                "project_type": "mobile",
+                "platform": data.platform,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # Deduct credits
+    await db.users.update_one(
+        {"_id": ObjectId(user["_id"])},
+        {"$inc": {"credits": -3}}
+    )
+    
+    # Log analytics
+    await db.analytics.insert_one({
+        "user_id": user["_id"],
+        "action": "generate_mobile",
+        "project_id": data.project_id,
+        "platform": data.platform,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+    
+    return {"files": files, "platform": data.platform, "credits_used": 3}
+
 # ========== PREVIEW ==========
 @api_router.get("/preview/{project_id}", response_class=HTMLResponse)
 async def get_preview(project_id: str):
@@ -1061,16 +1486,138 @@ async def get_credits(user: dict = Depends(get_current_user)):
     user_doc = await db.users.find_one({"_id": ObjectId(user["_id"])})
     return {"credits": user_doc.get("credits", 0)}
 
-@api_router.post("/credits/purchase")
-async def purchase_credits(data: CreditPurchase, user: dict = Depends(get_current_user)):
-    # For now, just add credits (Stripe integration would go here)
-    credits_to_add = data.amount // 10  # $0.10 per credit
+@api_router.get("/credits/packages")
+async def get_credit_packages():
+    """Get available credit packages"""
+    return [{"id": k, **v} for k, v in CREDIT_PACKAGES.items()]
+
+@api_router.post("/credits/checkout")
+async def create_checkout_session(request: Request, package_id: str, origin_url: str, user: dict = Depends(get_current_user)):
+    """Create Stripe checkout session for credit purchase"""
+    if package_id not in CREDIT_PACKAGES:
+        raise HTTPException(status_code=400, detail="Invalid package")
     
+    package = CREDIT_PACKAGES[package_id]
+    
+    try:
+        from emergentintegrations.payments.stripe.checkout import StripeCheckout, CheckoutSessionRequest
+        
+        success_url = f"{origin_url}/credits/success?session_id={{CHECKOUT_SESSION_ID}}"
+        cancel_url = f"{origin_url}/"
+        
+        webhook_url = f"{str(request.base_url)}api/webhook/stripe"
+        stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=webhook_url)
+        
+        checkout_request = CheckoutSessionRequest(
+            amount=package["price"],
+            currency="usd",
+            success_url=success_url,
+            cancel_url=cancel_url,
+            metadata={
+                "user_id": user["_id"],
+                "package_id": package_id,
+                "credits": str(package["credits"])
+            }
+        )
+        
+        session = await stripe_checkout.create_checkout_session(checkout_request)
+        
+        # Record transaction
+        await db.payment_transactions.insert_one({
+            "session_id": session.session_id,
+            "user_id": user["_id"],
+            "package_id": package_id,
+            "amount": package["price"],
+            "currency": "usd",
+            "credits": package["credits"],
+            "payment_status": "pending",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        
+        return {"url": session.url, "session_id": session.session_id}
+        
+    except Exception as e:
+        logger.error(f"Stripe checkout error: {e}")
+        raise HTTPException(status_code=500, detail="Failed to create checkout session")
+
+@api_router.get("/credits/status/{session_id}")
+async def get_checkout_status(session_id: str, user: dict = Depends(get_current_user)):
+    """Check payment status and add credits if successful"""
+    try:
+        from emergentintegrations.payments.stripe.checkout import StripeCheckout
+        
+        stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url="")
+        status = await stripe_checkout.get_checkout_status(session_id)
+        
+        # Check if already processed
+        transaction = await db.payment_transactions.find_one({"session_id": session_id})
+        if not transaction:
+            raise HTTPException(status_code=404, detail="Transaction not found")
+        
+        if transaction.get("payment_status") == "completed":
+            return {"status": "completed", "message": "Credits already added"}
+        
+        if status.payment_status == "paid":
+            # Add credits to user
+            credits = int(transaction["credits"])
+            await db.users.update_one(
+                {"_id": ObjectId(transaction["user_id"])},
+                {"$inc": {"credits": credits}}
+            )
+            
+            # Update transaction
+            await db.payment_transactions.update_one(
+                {"session_id": session_id},
+                {"$set": {"payment_status": "completed", "completed_at": datetime.now(timezone.utc).isoformat()}}
+            )
+            
+            return {"status": "completed", "credits_added": credits}
+        
+        return {"status": status.status, "payment_status": status.payment_status}
+        
+    except Exception as e:
+        logger.error(f"Checkout status error: {e}")
+        raise HTTPException(status_code=500, detail="Failed to check status")
+
+@api_router.post("/webhook/stripe")
+async def stripe_webhook(request: Request):
+    """Handle Stripe webhooks"""
+    try:
+        from emergentintegrations.payments.stripe.checkout import StripeCheckout
+        
+        body = await request.body()
+        signature = request.headers.get("Stripe-Signature")
+        
+        stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url="")
+        webhook_response = await stripe_checkout.handle_webhook(body, signature)
+        
+        if webhook_response.payment_status == "paid":
+            transaction = await db.payment_transactions.find_one({"session_id": webhook_response.session_id})
+            if transaction and transaction.get("payment_status") != "completed":
+                credits = int(transaction["credits"])
+                await db.users.update_one(
+                    {"_id": ObjectId(transaction["user_id"])},
+                    {"$inc": {"credits": credits}}
+                )
+                await db.payment_transactions.update_one(
+                    {"session_id": webhook_response.session_id},
+                    {"$set": {"payment_status": "completed"}}
+                )
+        
+        return {"status": "ok"}
+        
+    except Exception as e:
+        logger.error(f"Webhook error: {e}")
+        return {"status": "error"}
+
+# Legacy endpoint for backwards compatibility
+@api_router.post("/credits/purchase")
+async def purchase_credits_legacy(data: CreditPurchase, user: dict = Depends(get_current_user)):
+    credits_to_add = data.amount // 10
     await db.users.update_one(
         {"_id": ObjectId(user["_id"])},
         {"$inc": {"credits": credits_to_add}}
     )
-    
     return {"message": f"Added {credits_to_add} credits", "credits_added": credits_to_add}
 
 # ========== GITHUB INTEGRATION ==========

@@ -4,6 +4,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Projects from './pages/Projects';
 import Builder from './pages/Builder';
+import CreditsSuccess from './pages/CreditsSuccess';
 import './App.css';
 
 function ProtectedRoute({ children }) {
@@ -55,6 +56,7 @@ function AppRoutes() {
       <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
       <Route path="/" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
       <Route path="/builder/:projectId" element={<ProtectedRoute><Builder /></ProtectedRoute>} />
+      <Route path="/credits/success" element={<ProtectedRoute><CreditsSuccess /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

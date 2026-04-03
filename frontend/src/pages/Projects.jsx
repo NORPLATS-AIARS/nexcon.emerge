@@ -155,13 +155,31 @@ export default function Projects() {
     }
   };
 
-  const purchaseCredits = async (amount) => {
+  const purchaseCredits = async (packageId) => {
     try {
-      const { data } = await axios.post(`${API}/credits/purchase`, { amount }, { withCredentials: true });
-      setCredits(prev => prev + data.credits_added);
-      alert(`Added ${data.credits_added} credits!`);
+      const { data } = await axios.post(`${API}/credits/checkout`, null, {
+        params: { 
+          package_id: packageId,
+          origin_url: window.location.origin
+        },
+        withCredentials: true 
+      });
+      
+      // Redirect to Stripe checkout
+      if (data.url) {
+        window.location.href = data.url;
+      }
     } catch (error) {
-      console.error('Failed to purchase credits:', error);
+      console.error('Failed to create checkout:', error);
+      // Fallback to legacy purchase
+      try {
+        const amount = packageId === 'starter' ? 500 : packageId === 'pro' ? 1000 : 2500;
+        const { data } = await axios.post(`${API}/credits/purchase`, { amount }, { withCredentials: true });
+        setCredits(prev => prev + data.credits_added);
+        alert(`Added ${data.credits_added} credits!`);
+      } catch (e) {
+        alert('Failed to purchase credits');
+      }
     }
   };
 
@@ -509,17 +527,17 @@ export default function Projects() {
             
             <div className="grid grid-cols-3 gap-2 mb-4">
               {[
-                { amount: 500, credits: 50 },
-                { amount: 1000, credits: 100 },
-                { amount: 2500, credits: 250 }
+                { id: 'starter', credits: 50, price: '$5' },
+                { id: 'pro', credits: 100, price: '$10' },
+                { id: 'enterprise', credits: 250, price: '$25' }
               ].map(pkg => (
                 <button
-                  key={pkg.amount}
-                  onClick={() => purchaseCredits(pkg.amount)}
+                  key={pkg.id}
+                  onClick={() => purchaseCredits(pkg.id)}
                   className="bg-[#050510] border border-[#1A1A2E] p-3 text-center hover:border-[#00E5FF]/50 transition-colors"
                 >
                   <p className="text-white font-bold">{pkg.credits}</p>
-                  <p className="text-[#4B5A73] text-xs">${(pkg.amount / 100).toFixed(2)}</p>
+                  <p className="text-[#4B5A73] text-xs">{pkg.price}</p>
                 </button>
               ))}
             </div>
