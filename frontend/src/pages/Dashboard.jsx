@@ -160,11 +160,34 @@ export default function Dashboard() {
       setTasks(prev => [data, ...prev]);
       setSelectedTask(data);
       setTaskInput('');
+      
+      // Start polling for updates
+      pollTaskStatus(data.id);
     } catch (error) {
       console.error('Failed to create task:', error);
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const pollTaskStatus = async (taskId) => {
+    const poll = async () => {
+      try {
+        const { data } = await axios.get(`${API}/tasks/${taskId}`, { withCredentials: true });
+        setSelectedTask(data);
+        setTasks(prev => prev.map(t => t.id === taskId ? data : t));
+        
+        // Continue polling if not completed or failed
+        if (data.status !== 'COMPLETED' && data.status !== 'FAILED') {
+          setTimeout(poll, 2000);
+        }
+      } catch (error) {
+        console.error('Poll error:', error);
+      }
+    };
+    
+    // Start polling after a short delay
+    setTimeout(poll, 1000);
   };
 
   const handleLogout = async () => {
